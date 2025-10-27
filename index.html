@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Pet Pixel — Nuôi Trai Ảo</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#f7f6fb; --panel:#ffffff;
+    --accent:#6b46c1; --muted:#a0a0a0;
+    --hunger:#ffbe2e; --energy:#6fb3ff; --mood:#ff7fb6; --aff:#ff8a7a;
+    --success:#16a34a;
+    --pixel-scale:3;
+    --glass: rgba(255,255,255,0.55);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Arial; background:linear-gradient(180deg,#2b0f5a 0%, #5d2b9e 100%); display:flex; align-items:center; justify-content:center; color:#222}
+  .wrap{width:100%; max-width:1100px; margin:32px; background:linear-gradient(180deg, rgba(255,255,255,0.95), rgba(250,250,255,0.98)); border:6px solid #0a0a0a; border-radius:10px; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  header{display:flex; justify-content:center; align-items:center; position:relative}
+  header h1{font-family:'Press Start 2P'; font-size:18px; letter-spacing:2px; margin:0; color:#222}
+  .top-bubble{position:absolute; top:-22px; transform:translateY(-100%); background:#fff; padding:6px 14px; border-radius:6px; border:2px solid #222; font-family:'Press Start 2P'; font-size:12px; display:flex; gap:8px; align-items:center}
+  .grid{display:grid; grid-template-columns: 1fr 360px 1fr; gap:18px; align-items:start; padding:18px}
+  /* left: status */
+  .status{padding:8px 14px; background:var(--panel); border-radius:8px; border:2px solid #111; min-height:250px}
+  .status h3{font-family:'Press Start 2P'; font-size:12px; margin:0 0 12px 0}
+  .bar{margin:10px 0}
+  .bar label{display:block; font-weight:600; font-size:13px; margin-bottom:6px}
+  .bar .meter{height:28px; border:3px solid #111; border-radius:4px; background:#eee; padding:2px; position:relative}
+  .meter > b{position:absolute; left:6px; right:6px; top:6px; bottom:6px; border-radius:2px; display:flex; align-items:center; justify-content:center; font-family:'Press Start 2P'; font-size:10px}
+  .meter .hunger{background:var(--hunger)}
+  .meter .energy{background:var(--energy)}
+  .meter .mood{background:var(--mood)}
+  .meter .aff{background:var(--aff)}
+  /* center: character */
+  .center{display:flex; flex-direction:column; align-items:center; gap:10px}
+  .canvas-wrap{width:180px; height:180px; display:flex; align-items:center; justify-content:center; background:repeating-linear-gradient(45deg, rgba(0,0,0,0.02) 0 6px, transparent 6px 12px); border-radius:6px; border:2px solid #111}
+  canvas{image-rendering:pixelated; width:160px; height:160px; background:transparent}
+  .speech{min-height:42px; display:flex; align-items:center; justify-content:center; position:relative}
+  .speech .bubble{background:#fff; border:2px solid #111; padding:8px 12px; border-radius:8px; font-family:'Press Start 2P'; font-size:12px; opacity:0; transform:translateY(6px); transition:all .25s ease}
+  .speech .bubble.show{opacity:1; transform:translateY(0)}
+  .coins{margin-top:6px; font-family:'Press Start 2P'; font-size:14px; display:flex; gap:8px; align-items:center; color:#222}
+  /* right: actions & chat */
+  .actions{padding:8px 14px; background:var(--panel); border-radius:8px; border:2px solid #111; min-height:250px; display:flex; flex-direction:column; gap:8px}
+  .actions h3{font-family:'Press Start 2P'; font-size:12px; margin:0 0 6px 0}
+  .btn{display:flex; align-items:center; gap:10px; padding:14px; border-radius:8px; border:3px solid #0f6b3a; background:linear-gradient(180deg,#fff,#f6fff6); font-weight:700; color:rgba(0,0,0,.25); cursor:pointer; transition:transform .12s ease, box-shadow .12s ease}
+  .btn:hover{transform:translateY(-3px); box-shadow:0 6px 18px rgba(0,0,0,.12); color:#111}
+  .btn:active{transform:translateY(0)}
+  .btn .emoji{font-size:18px; opacity:0.98}
+  .chat-box{grid-column: 1 / 4; margin-top:12px; display:flex; gap:12px; align-items:flex-end}
+  .phone{width:340px; background:linear-gradient(180deg,#fff,#f2f2ff); border-radius:18px; border:4px solid #0a0a0a; padding:10px; display:flex; flex-direction:column; gap:8px; box-shadow:0 10px 30px rgba(0,0,0,.18)}
+  .phone .display{height:220px; overflow:auto; background:linear-gradient(180deg,#fafafa,#f1faff); padding:8px; border-radius:8px; border:2px solid rgba(0,0,0,.05)}
+  .msg{padding:8px 10px; margin:6px 0; border-radius:8px; max-width:75%; font-size:13px}
+  .msg.me{background:#d1ffe0; align-self:flex-end; border:2px solid #b6f0c6}
+  .msg.pet{background:#fff; align-self:flex-start; border:2px solid #eee}
+  .compose{display:flex; gap:8px}
+  .compose input{flex:1; padding:10px; border-radius:10px; border:2px solid #ddd; font-size:14px}
+  .compose button{padding:10px 12px; border-radius:8px; border:2px solid #0a0a0a; background:var(--accent); color:#fff; font-weight:700; cursor:pointer}
+  /* responsive */
+  @media (max-width:900px){
+    .grid{grid-template-columns:1fr; align-items:center}
+    .center{order:0}
+    .chat-box{flex-direction:column; align-items:center}
+    .phone{width:100%; max-width:420px}
+  }
+  /* little heart animation */
+  .heart{position:absolute; pointer-events:none; transform-origin:center; animation:floatUp 1400ms ease-out forwards}
+  @keyframes floatUp{
+    0%{transform:translateY(0) scale(.6); opacity:1}
+    100%{transform:translateY(-70px) scale(1); opacity:0}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap" role="application">
+    <header>
+      <div class="top-bubble">Yêu chị! <span style="color:#ff4d6d">❤</span></div>
+      <h1>Thú Cưng Pixel</h1>
+    </header>
+
+    <div class="grid">
+      <!-- STATUS -->
+      <div class="status">
+        <h3>TRẠNG THÁI</h3>
+        <div class="bar">
+          <label>Đói bụng</label>
+          <div class="meter"><b id="v-hunger" class="hunger">100/100</b></div>
+        </div>
+        <div class="bar">
+          <label>Năng lượng</label>
+          <div class="meter"><b id="v-energy" class="energy">100/100</b></div>
+        </div>
+        <div class="bar">
+          <label>Tâm trạng</label>
+          <div class="meter"><b id="v-mood" class="mood">100/100</b></div>
+        </div>
+        <div class="bar">
+          <label>Thân mật</label>
+          <div class="meter"><b id="v-aff" class="aff">100/100</b></div>
+        </div>
+      </div>
+
+      <!-- CENTER: PET -->
+      <div class="center">
+        <div class="canvas-wrap">
+          <canvas id="petCanvas" width="32" height="32"></canvas>
+        </div>
+        <div class="speech"><div id="bubble" class="bubble">Xin chào em!</div></div>
+        <div class="coins">💰 <span id="money">150</span> xu</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:6px">Tiến trình được lưu tự động</div>
+      </div>
+
+      <!-- ACTIONS -->
+      <div class="actions">
+        <h3>HÀNH ĐỘNG</h3>
+        <div class="btn" id="feedBtn"><span class="emoji">🍚</span> Cho ăn</div>
+        <div class="btn" id="sleepBtn"><span class="emoji">😴</span> Ngủ</div>
+        <div class="btn" id="playBtn"><span class="emoji">🎮</span> Chơi</div>
+        <div class="btn" id="workBtn"><span class="emoji">💼</span> Làm việc</div>
+        <div class="btn" id="petBtn"><span class="emoji">🤲</span> Xoa đầu</div>
+        <div class="btn" id="handBtn"><span class="emoji">🤝</span> Nắm tay</div>
+      </div>
+
+      <!-- CHAT -->
+      <div class="chat-box">
+        <div class="phone">
+          <div class="display" id="chatDisplay" aria-live="polite"></div>
+          <div class="compose">
+            <input id="chatInput" placeholder="Nhắn gì đó cho pet..." />
+            <button id="sendBtn">Gửi</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ========== State & Persistence ========== */
+const defaultState = {
+  hunger: 95,
+  energy: 90,
+  mood: 95,
+  aff: 100,
+  money: 150,
+  lastTick: Date.now()
+};
+let state = loadState();
+
+function loadState(){
+  try{
+    const s = JSON.parse(localStorage.getItem('pet_state'));
+    if(!s) return {...defaultState};
+    // normalize in case values out of bounds
+    return {
+      hunger: clamp(s.hunger ?? defaultState.hunger,0,100),
+      energy: clamp(s.energy ?? defaultState.energy,0,100),
+      mood: clamp(s.mood ?? defaultState.mood,0,100),
+      aff: clamp(s.aff ?? defaultState.aff,0,100),
+      money: s.money ?? defaultState.money,
+      lastTick: s.lastTick ?? Date.now()
+    };
+  }catch(e){ return {...defaultState}; }
+}
+
+function saveState(){
+  state.lastTick = Date.now();
+  localStorage.setItem('pet_state', JSON.stringify(state));
+}
+
+/* ========== UI helpers ========== */
+const el = {
+  hunger: document.getElementById('v-hunger'),
+  energy: document.getElementById('v-energy'),
+  mood: document.getElementById('v-mood'),
+  aff: document.getElementById('v-aff'),
+  money: document.getElementById('money'),
+  bubble: document.getElementById('bubble'),
+  chatDisplay: document.getElementById('chatDisplay'),
+  chatInput: document.getElementById('chatInput'),
+  sendBtn: document.getElementById('sendBtn')
+};
+
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function percentToWidth(p){ return Math.max(4, p) + '%' }
+
+/* update status UI */
+function renderStatus(){
+  el.hunger.style.width = percentToWidth(state.hunger)
+  el.hunger.textContent = `${Math.round(state.hunger)}/100`
+  el.energy.style.width = percentToWidth(state.energy)
+  el.energy.textContent = `${Math.round(state.energy)}/100`
+  el.mood.style.width = percentToWidth(state.mood)
+  el.mood.textContent = `${Math.round(state.mood)}/100`
+  el.aff.style.width = percentToWidth(state.aff)
+  el.aff.textContent = `${Math.round(state.aff)}/100`
+  el.money.textContent = state.money
+  // set background fill via inner b element
+  document.querySelectorAll('.meter > b').forEach(b => {
+    // handled by content above
+  })
+}
+
+/* ========== Simple pet replies ========== */
+const petReplies = {
+  feed: ["Ngon quá! Cảm ơn chị ❤","Yummy! Đã no rồi nè~"],
+  sleep: ["Mơ gặp em nha...","Ngủ ngon, mơ đẹp ♥"],
+  play: ["Vui quá đi!","Chơi nữa đi!","Haha cưng quá!"],
+  work: ["Hix, làm việc mệt lắm...","Làm thêm để có xu mua đồ cho chị"],
+  pet: ["Ơm ơi dễ thương quá!","Tim em nổ tung rồi ❤"],
+  hand: ["Nắm tay ấm ấm~","Cảm giác an toàn quá..."]
+};
+
+function petSay(text, timeout=2500){
+  el.bubble.textContent = text;
+  el.bubble.classList.add('show');
+  clearTimeout(el._bubbleT);
+  el._bubbleT = setTimeout(()=> el.bubble.classList.remove('show'), timeout);
+}
+
+/* chat system */
+function addChat(who, text){
+  const div = document.createElement('div');
+  div.className = 'msg ' + (who==='me'?'me':'pet');
+  div.textContent = text;
+  el.chatDisplay.appendChild(div);
+  el.chatDisplay.scrollTop = el.chatDisplay.scrollHeight;
+}
+
+/* pet auto reply for chat */
+function handleUserChat(txt){
+  addChat('me', txt);
+  // simple heuristic replies
+  setTimeout(()=>{
+    let reply = "Em nghe chị nè~";
+    const t = txt.toLowerCase();
+    if(/\b(đói|ăn|hungry|hungr)\b/.test(t)) reply = "Em đói, cho ăn đi chị 🥺";
+    else if(/\b(ngủ|mệt|buồn ngủ)\b/.test(t)) reply = "Ngủ cùng em đi... giữ ấm nhau nhé 💤";
+    else if(/\b(yêu|thương|iu|love)\b/.test(t)) reply = "Yêu chị nhiều lắm ❤";
+    else if(/\b(chơi|game|play)\b/.test(t)) reply = "Chơi với em nhé!";
+    else if(t.length < 3) reply = "Dạ? Chị nhắn dài tí được không~";
+    addChat('pet', reply);
+    petSay(reply, 2800);
+    // small mood bump when talk
+    state.mood = clamp(state.mood + 4, 0, 100);
+    state.aff = clamp(state.aff + 2, 0, 100);
+    renderStatus(); saveState();
+  }, 700);
+}
+
+/* ========== Actions (buttons) ========== */
+document.getElementById('feedBtn').addEventListener('click', ()=>{
+  state.hunger = clamp(state.hunger + 18, 0, 100);
+  state.mood = clamp(state.mood + 4, 0, 100);
+  petSay(randomChoice(petReplies.feed));
+  addChat('pet', 'Cảm ơn chị đã cho em ăn ❤');
+  renderStatus(); saveState();
+  playHearts();
+});
+document.getElementById('sleepBtn').addEventListener('click', ()=>{
+  state.energy = clamp(state.energy + 30, 0, 100);
+  state.hunger = clamp(state.hunger - 6, 0, 100);
+  petSay(randomChoice(petReplies.sleep));
+  addChat('pet', 'Ngủ chút xíu thôi nhé ~');
+  renderStatus(); saveState();
+});
+document.getElementById('playBtn').addEventListener('click', ()=>{
+  state.mood = clamp(state.mood + 14, 0, 100);
+  state.energy = clamp(state.energy - 10, 0, 100);
+  petSay(randomChoice(petReplies.play));
+  addChat('pet', 'Vui quá, cảm ơn em!');
+  renderStatus(); saveState();
+  playHearts();
+});
+document.getElementById('workBtn').addEventListener('click', ()=>{
+  if(state.energy < 18){
+    petSay("Em quá mệt, làm không nổi...");
+    addChat('pet','Làm không nổi, cho em nghỉ tí');
+    return;
+  }
+  state.energy = clamp(state.energy - 18, 0, 100);
+  state.money = Math.max(0, state.money + 25);
+  state.hunger = clamp(state.hunger - 8, 0, 100);
+  petSay(randomChoice(petReplies.work));
+  addChat('pet','Làm xong rồi, chị muốn mua gì hông?');
+  renderStatus(); saveState();
+});
+document.getElementById('petBtn').addEventListener('click', ()=>{
+  state.aff = clamp(state.aff + 8, 0, 100);
+  state.mood = clamp(state.mood + 6, 0, 100);
+  petSay(randomChoice(petReplies.pet));
+  addChat('pet','Ơm ôm~');
+  renderStatus(); saveState();
+  playHearts(3);
+});
+document.getElementById('handBtn').addEventListener('click', ()=>{
+  state.aff = clamp(state.aff + 4, 0, 100);
+  petSay(randomChoice(petReplies.hand));
+  addChat('pet','Nắm tay chị ấm quá ♡');
+  renderStatus(); saveState();
+  playHearts(1);
+});
+
+/* chat send */
+el.sendBtn.addEventListener('click', ()=> {
+  const txt = el.chatInput.value.trim();
+  if(!txt) return;
+  el.chatInput.value = '';
+  handleUserChat(txt);
+});
+el.chatInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') el.sendBtn.click(); });
+
+/* ========== Time tick (decay) ========== */
+const DECAY_INTERVAL = 20 * 1000; // 20s for demo (can make longer)
+setInterval(()=> {
+  // reduce hunger slowly, reduce energy slowly, small mood effects
+  state.hunger = clamp(state.hunger - 2, 0, 100);
+  state.energy = clamp(state.energy - 1, 0, 100);
+  if(state.hunger < 30) state.mood = clamp(state.mood - 3, 0, 100);
+  if(state.energy < 20) state.mood = clamp(state.mood - 2, 0, 100);
+  // auto message if very low
+  if(state.hunger < 20) { addChat('pet', 'Em đói lắm rồi...'); petSay('Em đói...'); }
+  if(state.energy < 12) { addChat('pet', 'Em buồn ngủ...'); petSay('Buồn ngủ...'); }
+  renderStatus(); saveState();
+}, DECAY_INTERVAL);
+
+/* ========== Little UI effects ========== */
+function randomChoice(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function playHearts(n=2){
+  for(let i=0;i<n;i++){
+    const heart = document.createElement('div');
+    heart.className = 'heart';
+    heart.textContent = '❤';
+    heart.style.left = (50 + (Math.random()*60-30)) + '%';
+    heart.style.top = (60 + (Math.random()*20-10)) + '%';
+    heart.style.fontSize = `${12 + Math.random()*10}px`;
+    document.querySelector('.canvas-wrap').appendChild(heart);
+    setTimeout(()=> heart.remove(), 1500);
+  }
+}
+
+/* ========== Pixel pet drawing + simple animations ========== */
+const canvas = document.getElementById('petCanvas');
+const ctx = canvas.getContext('2d');
+const PIX = 4; // scale factor inside canvas (we'll draw 32x32)
+const W = canvas.width; const H = canvas.height;
+let frame = 0;
+
+const palette = {
+  bg: null,
+  skin:'#f3c9a8',
+  hair:'#0c1226',
+  eye:'#1b2a3b',
+  shirt:'#1e90ff',
+  heart:'#ff4d6d',
+  blush:'#ffb7b7',
+  white:'#ffffff'
+};
+
+function clear(){
+  ctx.clearRect(0,0,W,H);
+}
+
+// simple 32x32 'sprite' map (array of rows). For brevity use a small face+body built by code
+function drawSprite(stateAnim){
+  // draw background transparent
+  // head
+  for(let y=6;y<18;y++){
+    for(let x=10;x<22;x++){
+      ctx.fillStyle = palette.skin;
+      roundRect(x*PIX,y*PIX,PIX,PIX);
+    }
+  }
+  // hair (top)
+  for(let y=2;y<10;y++){
+    for(let x=8;x<24;x++){
+      if(Math.random() < 0.02 && frame%20===0) continue; // tiny flicker
+      ctx.fillStyle = palette.hair;
+      roundRect(x*PIX,y*PIX,PIX,PIX);
+    }
+  }
+  // eyes
+  ctx.fillStyle = palette.white;
+  roundRect(13*PIX,12*PIX,PIX*2,PIX*2);
+  roundRect(18*PIX,12*PIX,PIX*2,PIX*2);
+  ctx.fillStyle = palette.eye;
+  // blink effect
+  const blink = (Math.floor(frame/60) % 20) < 2; // blink occasionally
+  if(blink){
+    ctx.fillStyle = palette.hair;
+    roundRect(13*PIX,12*PIX,PIX*2,PIX*2);
+    roundRect(18*PIX,12*PIX,PIX*2,PIX*2);
+  } else {
+    roundRect(14*PIX,13*PIX,PIX,PIX);
+    roundRect(19*PIX,13*PIX,PIX,PIX);
+  }
+  // blush
+  ctx.fillStyle = palette.blush;
+  roundRect(11*PIX,15*PIX,PIX*2,PIX);
+  roundRect(20*PIX,15*PIX,PIX*2,PIX);
+  // body
+  ctx.fillStyle = palette.shirt;
+  for(let y=18;y<27;y++){
+    for(let x=11;x<21;x++){
+      roundRect(x*PIX,y*PIX,PIX,PIX);
+    }
+  }
+  // small heart animation when affectionate
+  if(state.aff > 80 && Math.floor(frame/30)%40 < 6){
+    ctx.fillStyle = palette.heart;
+    roundRect(22*PIX,6*PIX,PIX*2,PIX*2);
+    roundRect(23*PIX,4*PIX,PIX,PIX);
+  }
+}
+
+function roundRect(x,y,w,h){
+  ctx.fillRect(x,y,w,h);
+}
+
+function renderLoop(){
+  frame++;
+  clear();
+  drawSprite(state);
+  requestAnimationFrame(renderLoop);
+}
+renderLoop();
+
+/* ========== Init & boot ========== */
+function init(){
+  // initial messages load
+  renderStatus();
+  // set width of inner fill bars visually (we set via style.width values earlier)
+  document.querySelectorAll('.meter').forEach(m=>{
+    const b = m.querySelector('b');
+    if(b){
+      const cls = b.className;
+      // set inner width by setting padding-right via style trick
+      // instead we style b element width to percent via inline style
+      if(cls.includes('hunger')) b.style.width = percentToWidth(state.hunger);
+      if(cls.includes('energy')) b.style.width = percentToWidth(state.energy);
+      if(cls.includes('mood')) b.style.width = percentToWidth(state.mood);
+      if(cls.includes('aff')) b.style.width = percentToWidth(state.aff);
+    }
+  });
+  // migrate any old style states
+  addChat('pet', 'Em đã sẵn sàng, chị nhắn gì đi ❤');
+  petSay('Chào chị!');
+  renderStatus();
+  saveState();
+  // keep syncing bar widths every second for smoothness
+  setInterval(()=> {
+    document.getElementById('v-hunger').style.width = percentToWidth(state.hunger);
+    document.getElementById('v-energy').style.width = percentToWidth(state.energy);
+    document.getElementById('v-mood').style.width = percentToWidth(state.mood);
+    document.getElementById('v-aff').style.width = percentToWidth(state.aff);
+  }, 300);
+}
+init();
+
+/* safety autosave */
+window.addEventListener('beforeunload', saveState);
+</script>
+</body>
+</html>
